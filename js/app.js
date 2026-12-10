@@ -6,6 +6,9 @@ import { guardarResultado, limpiarResultado } from "./state.js";
 import { formatearNumero, parsearListaNumerica } from "./utils/parser.js";
 import * as mediaModulo from "./modulos/media.js";
 import * as medianaModulo from "./modulos/mediana.js";
+import * as modaModulo from "./modulos/moda.js";
+import * as varianzaModulo from "./modulos/varianza.js";
+import * as desviacionModulo from "./modulos/desviacionEstandar.js";
 
 // Registro de módulos disponibles en la aplicación
 const REGISTRO_MODULOS = {
@@ -53,6 +56,81 @@ const REGISTRO_MODULOS = {
           { etiqueta: "Mediana (<i>Me</i>)", valor: medianaTxt },
           { etiqueta: "Cantidad (<i>n</i>)", valor: String(res.n) },
           { etiqueta: "Paridad", valor: res.n % 2 === 0 ? "Par" : "Impar" },
+        ],
+      };
+    },
+  },
+  moda: {
+    definicion: modaModulo.definicion,
+    tipoEntrada: "lista1D",
+    placeholder: `Ej. ${modaModulo.definicion.ejemploEntrada}`,
+    tarjetasIniciales: [
+      { etiqueta: "Moda (<i>Mo</i>)", valor: "—" },
+      { etiqueta: "Frecuencia máx.", valor: "—" },
+      { etiqueta: "Clasificación", valor: "—" },
+    ],
+    ejecutar(campos) {
+      const datos = parsearListaNumerica(campos.datos, 1);
+      const res = modaModulo.calcularModa(datos);
+      const modaTxt =
+        res.modas.length > 0 ? res.modas.map((m) => formatearNumero(m)).join(", ") : "Sin moda";
+      return {
+        entradaTexto: campos.datos.trim(),
+        resumenPDF: `Mo = ${modaTxt} (${res.tipo}, f = ${res.frecuenciaMaxima})`,
+        tarjetas: [
+          { etiqueta: "Moda (<i>Mo</i>)", valor: modaTxt },
+          { etiqueta: "Frecuencia máx.", valor: String(res.frecuenciaMaxima) },
+          { etiqueta: "Clasificación", valor: res.tipo },
+        ],
+      };
+    },
+  },
+  varianza: {
+    definicion: varianzaModulo.definicion,
+    tipoEntrada: "lista1D",
+    placeholder: `Ej. ${varianzaModulo.definicion.ejemploEntrada}`,
+    tarjetasIniciales: [
+      { etiqueta: "Varianza muestral (<i>s</i><sup>2</sup>)", valor: "—" },
+      { etiqueta: "Varianza poblacional (&sigma;<sup>2</sup>)", valor: "—" },
+      { etiqueta: "Media (<i>x&#772;</i>)", valor: "—" },
+    ],
+    ejecutar(campos) {
+      const datos = parsearListaNumerica(campos.datos, 2);
+      const res = varianzaModulo.calcularVarianza(datos);
+      const s2Txt = formatearNumero(res.varianzaMuestral);
+      const sigma2Txt = formatearNumero(res.varianzaPoblacional);
+      return {
+        entradaTexto: campos.datos.trim(),
+        resumenPDF: `s² = ${s2Txt}, σ² = ${sigma2Txt} (n = ${res.n})`,
+        tarjetas: [
+          { etiqueta: "Varianza muestral (<i>s</i><sup>2</sup>)", valor: s2Txt },
+          { etiqueta: "Varianza poblacional (&sigma;<sup>2</sup>)", valor: sigma2Txt },
+          { etiqueta: "Media (<i>x&#772;</i>)", valor: formatearNumero(res.media) },
+        ],
+      };
+    },
+  },
+  desviacionEstandar: {
+    definicion: desviacionModulo.definicion,
+    tipoEntrada: "lista1D",
+    placeholder: `Ej. ${desviacionModulo.definicion.ejemploEntrada}`,
+    tarjetasIniciales: [
+      { etiqueta: "Desviación muestral (<i>s</i>)", valor: "—" },
+      { etiqueta: "Desviación poblacional (&sigma;)", valor: "—" },
+      { etiqueta: "Cantidad (<i>n</i>)", valor: "—" },
+    ],
+    ejecutar(campos) {
+      const datos = parsearListaNumerica(campos.datos, 2);
+      const res = desviacionModulo.calcularDesviacionEstandar(datos);
+      const sTxt = formatearNumero(res.desviacionMuestral);
+      const sigmaTxt = formatearNumero(res.desviacionPoblacional);
+      return {
+        entradaTexto: campos.datos.trim(),
+        resumenPDF: `s = ${sTxt}, σ = ${sigmaTxt} (n = ${res.n})`,
+        tarjetas: [
+          { etiqueta: "Desviación muestral (<i>s</i>)", valor: sTxt },
+          { etiqueta: "Desviación poblacional (&sigma;)", valor: sigmaTxt },
+          { etiqueta: "Cantidad (<i>n</i>)", valor: String(res.n) },
         ],
       };
     },
