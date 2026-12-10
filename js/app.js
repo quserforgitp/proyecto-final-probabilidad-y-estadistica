@@ -7,6 +7,7 @@ import {
   formatearNumero,
   parsearEnteroEnRango,
   parsearListaNumerica,
+  parsearMatrizMultivariable,
   parsearParesXY,
 } from "./utils/parser.js";
 import * as mediaModulo from "./modulos/media.js";
@@ -20,6 +21,7 @@ import * as cajaBigoteModulo from "./modulos/cajaBigote.js";
 import * as graficosXYModulo from "./modulos/graficosXY.js";
 import * as covarianzaModulo from "./modulos/covarianza.js";
 import * as correlacionModulo from "./modulos/correlacion.js";
+import * as matrizCorrelacionModulo from "./modulos/matrizCorrelacion.js";
 
 // Registro de módulos disponibles en la aplicación
 const REGISTRO_MODULOS = {
@@ -393,6 +395,66 @@ const REGISTRO_MODULOS = {
       };
     },
   },
+  matrizCorrelacion: {
+    definicion: matrizCorrelacionModulo.definicion,
+    tipoEntrada: "matriz",
+    placeholder: "Horas, Calif, Faltas\n2, 65, 5\n4, 74, 4\n6, 82, 2\n8, 90, 1\n10, 96, 0",
+    tarjetasIniciales: [
+      { etiqueta: "Dimensión", valor: "—" },
+      { etiqueta: "Observaciones (<i>n</i>)", valor: "—" },
+      { etiqueta: "Par más correlacionado", valor: "—" },
+    ],
+    ejecutar(campos) {
+      const { nombres, columnas } = parsearMatrizMultivariable(campos.matriz);
+      const res = matrizCorrelacionModulo.calcularMatrizCorrelacion(nombres, columnas);
+      const parTxt = res.parMasFuerte
+        ? `${res.parMasFuerte.varA} - ${res.parMasFuerte.varB} (${formatearNumero(res.parMasFuerte.r)})`
+        : "—";
+
+      const matrizTexto = res.matriz.map((fila) =>
+        fila.map((val) => formatearNumero(val, 2))
+      );
+
+      return {
+        entradaTexto: campos.matriz.trim().replace(/\r?\n/g, " ; "),
+        resumenPDF: `Matriz ${res.numVariables}×${res.numVariables} (n = ${res.observaciones}); mayor |r|: ${parTxt}`,
+        tarjetas: [
+          { etiqueta: "Dimensión", valor: `${res.numVariables} × ${res.numVariables}` },
+          { etiqueta: "Observaciones (<i>n</i>)", valor: String(res.observaciones) },
+          { etiqueta: "Par más correlacionado", valor: parTxt },
+        ],
+        tabla: {
+          titulo: "Matriz de Correlación de Pearson (R)",
+          encabezados: ["Variable", ...res.nombres],
+          filas: res.matriz.map((fila, idx) => [
+            res.nombres[idx],
+            ...fila.map((val) => formatearNumero(val, 4)),
+          ]),
+        },
+        grafico: {
+          trazas: [
+            {
+              type: "heatmap",
+              z: res.matriz,
+              x: res.nombres,
+              y: res.nombres,
+              zmin: -1,
+              zmax: 1,
+              colorscale: "RdBu",
+              reversescale: true,
+              text: matrizTexto,
+              texttemplate: "%{text}",
+              hovertemplate: "%{y} vs %{x}<br>r = %{z:.4f}<extra></extra>",
+            },
+          ],
+          layout: {
+            title: "Mapa de Calor — Matriz de Correlación",
+            yaxis: { autorange: "reversed" },
+          },
+        },
+      };
+    },
+  },
 };
 
 // Caché en memoria para evitar descargar el mismo archivo fuente múltiples veces
@@ -457,6 +519,14 @@ function renderizarEntradas(modulo) {
           <label for="input-y">Valores de <i>Y</i></label>
           <textarea id="input-y" name="datosY" rows="3" placeholder="${escaparHTML(modulo.placeholderY)}" aria-describedby="error-msg"></textarea>
         </div>
+      </div>
+    `;
+  } else if (modulo.tipoEntrada === "matriz") {
+    inputsContainer.innerHTML = `
+      <div class="input-group">
+        <label for="input-matriz">Matriz de variables (formato CSV o columnas por línea; encabezados opcionales en la primera fila)</label>
+        <textarea id="input-matriz" name="matriz" rows="6" placeholder="${escaparHTML(modulo.placeholder)}" aria-describedby="hint-matriz error-msg"></textarea>
+        <span id="hint-matriz" class="input-hint">Cada fila representa una observación y cada columna una variable numérica.</span>
       </div>
     `;
   }
