@@ -3,6 +3,7 @@
 
 import { obtenerUrlGithubDev } from "./config.js";
 import { guardarResultado, limpiarResultado } from "./state.js";
+import { descargarReportePDF } from "./pdfReport.js";
 import {
   formatearNumero,
   parsearEnteroEnRango,
@@ -610,6 +611,7 @@ const tableContainer = document.getElementById("table-container");
 const plotContainer = document.getElementById("plot-container");
 const definitionPanel = document.getElementById("definition-panel");
 const codePanel = document.getElementById("code-panel");
+const btnPdf = document.getElementById("btn-pdf");
 const botonesMenu = document.querySelectorAll(".menu-item[data-module]");
 
 // Escapa caracteres especiales de HTML al insertar texto plano en plantillas
@@ -1013,6 +1015,19 @@ botonesMenu.forEach((btn) => {
       seleccionarModulo(btn.dataset.module);
     }
   });
+});
+
+// Generación y descarga del reporte PDF con los 14 módulos ordenados
+btnPdf.addEventListener("click", () => {
+  try {
+    ocultarError();
+    const definicionesOrdenadas = Object.values(REGISTRO_MODULOS).map(
+      (modulo) => modulo.definicion
+    );
+    descargarReportePDF(definicionesOrdenadas);
+  } catch (err) {
+    mostrarError(err.message);
+  }
 });
 
 // Inicializamos la vista en el primer módulo
