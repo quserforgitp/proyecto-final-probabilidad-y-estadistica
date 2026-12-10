@@ -23,6 +23,7 @@ import * as covarianzaModulo from "./modulos/covarianza.js";
 import * as correlacionModulo from "./modulos/correlacion.js";
 import * as matrizCorrelacionModulo from "./modulos/matrizCorrelacion.js";
 import * as ajusteCurvasModulo from "./modulos/ajusteCurvas.js";
+import * as clustersModulo from "./modulos/clusters.js";
 
 // Registro de módulos disponibles en la aplicación
 const REGISTRO_MODULOS = {
@@ -509,6 +510,85 @@ const REGISTRO_MODULOS = {
       };
     },
   },
+  clusters: {
+    definicion: clustersModulo.definicion,
+    tipoEntrada: "clusters",
+    placeholderX: "Ej. 1, 1.5, 2, 8, 8.5, 9, 1, 2, 8",
+    placeholderY: "Ej. 1, 2, 1.5, 8, 9, 8.5, 8, 9, 1",
+    tarjetasIniciales: [
+      { etiqueta: "Clústers (<i>k</i>)", valor: "—" },
+      { etiqueta: "Iteraciones", valor: "—" },
+      { etiqueta: "Inercia (WCSS)", valor: "—" },
+    ],
+    ejecutar(campos) {
+      const { x, y } = parsearParesXY(campos.datosX, campos.datosY, 2);
+      const k = parsearEnteroEnRango(campos.kClusters, 2, x.length, "el número de clústers k");
+      const res = clustersModulo.calcularKMeans(x, y, k);
+      const inerciaTxt = formatearNumero(res.inercia);
+
+      const paleta = [
+        "#2563eb",
+        "#dc2626",
+        "#16a34a",
+        "#9333ea",
+        "#ea580c",
+        "#0891b2",
+        "#ca8a04",
+        "#db2777",
+      ];
+
+      const trazasGrupos = res.grupos.map((grupo, idx) => ({
+        type: "scatter",
+        mode: "markers",
+        name: `Clúster ${grupo.id} (n=${grupo.puntosX.length})`,
+        x: grupo.puntosX,
+        y: grupo.puntosY,
+        marker: { color: paleta[idx % paleta.length], size: 10 },
+      }));
+
+      const trazaCentroides = {
+        type: "scatter",
+        mode: "markers",
+        name: "Centroides",
+        x: res.centroides.map((c) => c.x),
+        y: res.centroides.map((c) => c.y),
+        marker: {
+          color: "#0f172a",
+          symbol: "x",
+          size: 14,
+          line: { width: 2 },
+        },
+      };
+
+      return {
+        entradaTexto: `X: ${campos.datosX.trim()} | Y: ${campos.datosY.trim()} (k = ${k})`,
+        resumenPDF: `k = ${k} clústers, ${res.iteraciones} iter., WCSS = ${inerciaTxt}`,
+        tarjetas: [
+          { etiqueta: "Clústers (<i>k</i>)", valor: String(res.k) },
+          { etiqueta: "Iteraciones", valor: String(res.iteraciones) },
+          { etiqueta: "Inercia (WCSS)", valor: inerciaTxt },
+        ],
+        tabla: {
+          titulo: "Resumen de Centroides por Clúster",
+          encabezados: ["Clúster", "Puntos asignados", "Centroide X", "Centroide Y"],
+          filas: res.grupos.map((g) => [
+            `Clúster ${g.id}`,
+            String(g.puntosX.length),
+            formatearNumero(g.centroide.x),
+            formatearNumero(g.centroide.y),
+          ]),
+        },
+        grafico: {
+          trazas: [...trazasGrupos, trazaCentroides],
+          layout: {
+            title: `Análisis de Clústers (K-Means, k = ${k})`,
+            xaxis: { title: "Variable X" },
+            yaxis: { title: "Variable Y" },
+          },
+        },
+      };
+    },
+  },
 };
 
 // Caché en memoria para evitar descargar el mismo archivo fuente múltiples veces
@@ -608,6 +688,23 @@ function renderizarEntradas(modulo) {
           </label>
         </div>
       </fieldset>
+    `;
+  } else if (modulo.tipoEntrada === "clusters") {
+    inputsContainer.innerHTML = `
+      <div class="input-row">
+        <div class="input-group">
+          <label for="input-x">Coordenadas <i>X</i></label>
+          <textarea id="input-x" name="datosX" rows="3" placeholder="${escaparHTML(modulo.placeholderX)}" aria-describedby="error-msg"></textarea>
+        </div>
+        <div class="input-group">
+          <label for="input-y">Coordenadas <i>Y</i></label>
+          <textarea id="input-y" name="datosY" rows="3" placeholder="${escaparHTML(modulo.placeholderY)}" aria-describedby="error-msg"></textarea>
+        </div>
+      </div>
+      <div class="input-group param-group">
+        <label for="input-k">Número de clústers <i>k</i> (entero &ge; 2)</label>
+        <input id="input-k" name="kClusters" type="number" min="2" step="1" value="3" inputmode="numeric" aria-describedby="error-msg" />
+      </div>
     `;
   }
 
