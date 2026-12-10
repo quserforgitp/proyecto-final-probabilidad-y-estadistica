@@ -3,12 +3,13 @@
 
 import { obtenerUrlGithubDev } from "./config.js";
 import { guardarResultado, limpiarResultado } from "./state.js";
-import { formatearNumero, parsearListaNumerica } from "./utils/parser.js";
+import { formatearNumero, parsearEnteroEnRango, parsearListaNumerica } from "./utils/parser.js";
 import * as mediaModulo from "./modulos/media.js";
 import * as medianaModulo from "./modulos/mediana.js";
 import * as modaModulo from "./modulos/moda.js";
 import * as varianzaModulo from "./modulos/varianza.js";
 import * as desviacionModulo from "./modulos/desviacionEstandar.js";
+import * as percentilesModulo from "./modulos/percentiles.js";
 
 // Registro de módulos disponibles en la aplicación
 const REGISTRO_MODULOS = {
@@ -135,6 +136,42 @@ const REGISTRO_MODULOS = {
       };
     },
   },
+  percentiles: {
+    definicion: percentilesModulo.definicion,
+    tipoEntrada: "percentiles",
+    placeholder: "Ej. 10, 15, 20, 25, 30, 35, 40, 45, 50",
+    tarjetasIniciales: [
+      { etiqueta: "Percentil (<i>P<sub>p</sub></i>)", valor: "—" },
+      { etiqueta: "Cuartil 1 (<i>Q</i><sub>1</sub>)", valor: "—" },
+      { etiqueta: "Cuartil 2 (<i>Q</i><sub>2</sub>)", valor: "—" },
+      { etiqueta: "Cuartil 3 (<i>Q</i><sub>3</sub>)", valor: "—" },
+    ],
+    ejecutar(campos) {
+      const datos = parsearListaNumerica(campos.datos, 1);
+      const p = parsearEnteroEnRango(campos.percentil, 1, 99, "el percentil p");
+      const res = percentilesModulo.calcularMedidasPosicion(datos, p);
+      const pTxt = formatearNumero(res.valorPercentil);
+      const q1Txt = formatearNumero(res.cuartiles.Q1);
+      const q2Txt = formatearNumero(res.cuartiles.Q2);
+      const q3Txt = formatearNumero(res.cuartiles.Q3);
+
+      return {
+        entradaTexto: `${campos.datos.trim()} (p = ${p})`,
+        resumenPDF: `P${p} = ${pTxt}, Q1 = ${q1Txt}, Q2 = ${q2Txt}, Q3 = ${q3Txt}`,
+        tarjetas: [
+          { etiqueta: `Percentil (<i>P</i><sub>${p}</sub>)`, valor: pTxt },
+          { etiqueta: "Cuartil 1 (<i>Q</i><sub>1</sub>)", valor: q1Txt },
+          { etiqueta: "Cuartil 2 (<i>Q</i><sub>2</sub>)", valor: q2Txt },
+          { etiqueta: "Cuartil 3 (<i>Q</i><sub>3</sub>)", valor: q3Txt },
+        ],
+        tabla: {
+          titulo: "Tabla de Deciles (D₁ a D₉)",
+          encabezados: ["Decil", "Percentil equivalente", "Valor"],
+          filas: res.deciles.map((d) => [d.etiqueta, `P${d.percentil}`, formatearNumero(d.valor)]),
+        },
+      };
+    },
+  },
 };
 
 // Caché en memoria para evitar descargar el mismo archivo fuente múltiples veces
@@ -175,6 +212,17 @@ function renderizarEntradas(modulo) {
       <div class="input-group">
         <label for="input-datos">Datos numéricos (separados por comas, espacios o saltos de línea)</label>
         <textarea id="input-datos" name="datos" rows="3" placeholder="${escaparHTML(modulo.placeholder)}" aria-describedby="error-msg"></textarea>
+      </div>
+    `;
+  } else if (modulo.tipoEntrada === "percentiles") {
+    inputsContainer.innerHTML = `
+      <div class="input-group">
+        <label for="input-datos">Datos numéricos (separados por comas, espacios o saltos de línea)</label>
+        <textarea id="input-datos" name="datos" rows="3" placeholder="${escaparHTML(modulo.placeholder)}" aria-describedby="error-msg"></textarea>
+      </div>
+      <div class="input-group param-group">
+        <label for="input-percentil">Percentil <i>p</i> (entero del 1 al 99)</label>
+        <input id="input-percentil" name="percentil" type="number" min="1" max="99" step="1" value="75" inputmode="numeric" aria-describedby="error-msg" />
       </div>
     `;
   }
@@ -239,6 +287,40 @@ function renderizarTarjetas(tarjetas) {
       `
     )
     .join("");
+}
+
+// Renderiza una tabla semántica accesible para resultados tabulares (deciles, frecuencias, matriz)
+function renderizarTabla(tabla) {
+  if (!tabla) {
+    limpiarTabla();
+    return;
+  }
+
+  const encabezadosHTML = tabla.encabezados
+    .map((h) => `<th scope="col">${escaparHTML(h)}</th>`)
+    .join("");
+
+  const filasHTML = tabla.filas
+    .map((fila) => {
+      const celdas = fila
+        .map((celda, idx) =>
+          idx === 0
+            ? `<th scope="row">${escaparHTML(celda)}</th>`
+            : `<td>${escaparHTML(celda)}</td>`
+        )
+        .join("");
+      return `<tr>${celdas}</tr>`;
+    })
+    .join("");
+
+  tableContainer.innerHTML = `
+    <table class="data-table">
+      <caption>${escaparHTML(tabla.titulo)}</caption>
+      <thead><tr>${encabezadosHTML}</tr></thead>
+      <tbody>${filasHTML}</tbody>
+    </table>
+  `;
+  tableContainer.classList.remove("hidden");
 }
 
 // Limpia el contenedor de tabla auxiliar
@@ -379,7 +461,7 @@ calcForm.addEventListener("submit", (event) => {
     const salida = modulo.ejecutar(campos);
 
     renderizarTarjetas(salida.tarjetas);
-    limpiarTabla();
+    renderizarTabla(salida.tabla);
     limpiarGrafico();
 
     guardarResultado(moduloActivoId, salida.entradaTexto, salida.resumenPDF);
