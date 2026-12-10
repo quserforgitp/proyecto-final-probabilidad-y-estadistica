@@ -4,65 +4,75 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Calculadora Estadística</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>Media Aritmética | Calculadora Estadística</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/styles/vs2015.min.css" />
 </head>
 
 <body>
   <div class="layout">
-    <aside class="sidebar">
-      <h1 class="logo">Estadística</h1>
-      <nav class="menu">
-        <button class="menu-item active" data-module="media-mediana">Media y Mediana</button>
-        <button class="menu-item pending" disabled>Moda (Pendiente)</button>
-        <button class="menu-item pending" disabled>Varianza (Pendiente)</button>
-        <button class="menu-item pending" disabled>Desviación estándar (Pendiente)</button>
-        <button class="menu-item pending" disabled>Percentiles, Cuartiles y Deciles (Pendiente)</button>
-        <button class="menu-item pending" disabled>Histograma (Pendiente)</button>
-        <button class="menu-item pending" disabled>Gráfica de caja y bigote (Pendiente)</button>
-        <button class="menu-item pending" disabled>Gráficos XY (Pendiente)</button>
-        <button class="menu-item pending" disabled>Covarianza (Pendiente)</button>
-        <button class="menu-item pending" disabled>Correlación (Pendiente)</button>
-        <button class="menu-item pending" disabled>Matriz de correlación (Pendiente)</button>
-        <button class="menu-item pending" disabled>Ajuste de curvas (Pendiente)</button>
-        <button class="menu-item pending" disabled>Análisis de clústers (Pendiente)</button>
-      </nav>
-    </aside>
+    <main class="content" id="main-content">
+      <section class="card" aria-labelledby="module-title">
+        <header class="card-header">
+          <h2 id="module-title">Media Aritmética</h2>
+          <button id="btn-toggle-vista" type="button" class="btn-toggle" aria-pressed="false" aria-controls="panel-info">
+            Ver Código
+          </button>
+        </header>
 
-    <main class="content">
-      <section id="media-mediana" class="card">
-        <h2>Media y Mediana</h2>
+        <form id="calc-form" class="calc-form" novalidate>
+          <div id="inputs-container"></div>
+          <p id="error-msg" class="error hidden" role="alert" aria-live="polite"></p>
 
-        <div class="input-group">
-          <label for="data-input">Datos numéricos (separados por comas o espacios)</label>
-          <textarea id="data-input" rows="3" placeholder="Ej. 10, 15, 20, 25"></textarea>
-          <p id="error-msg" class="error hidden"></p>
-        </div>
-
-        <div class="actions">
-          <button id="btn-calcular" class="btn-primary">Calcular</button>
-          <button id="btn-limpiar" class="btn-secondary">Limpiar</button>
-        </div>
-
-        <div class="results-grid">
-          <div class="result-box">
-            <span class="label">Media (<i>x&#772;</i>)</span>
-            <strong id="res-media" class="value">—</strong>
+          <div class="actions">
+            <button id="btn-calcular" type="submit" class="btn-primary">Calcular</button>
+            <button id="btn-limpiar" type="button" class="btn-secondary">Limpiar</button>
           </div>
-          <div class="result-box">
-            <span class="label">Mediana (<i>Me</i>)</span>
-            <strong id="res-mediana" class="value">—</strong>
-          </div>
-          <div class="result-box">
-            <span class="label">Cantidad (<i>n</i>)</span>
-            <strong id="res-n" class="value">—</strong>
-          </div>
-        </div>
+        </form>
+
+        <div id="results-container" class="results-grid" aria-live="polite"></div>
+        <div id="table-container" class="data-table-wrapper hidden"></div>
+        <div id="plot-container" class="plot-container hidden" aria-label="Gráfico interactivo del cálculo"></div>
+
+        <section id="panel-info" class="info-panel" aria-label="Información del módulo">
+          <div id="definition-panel" class="definition-box"></div>
+          <div id="code-panel" class="code-viewer hidden"></div>
+        </section>
       </section>
     </main>
+
+    <aside class="sidebar">
+      <h1 class="logo">Estadística</h1>
+      <nav class="menu" aria-label="Módulos estadísticos">
+        <button type="button" class="menu-item active" data-module="media" aria-current="page">Media</button>
+        <button type="button" class="menu-item" data-module="mediana">Mediana</button>
+        <button type="button" class="menu-item pending" data-module="moda" disabled>Moda (Pendiente)</button>
+        <button type="button" class="menu-item pending" data-module="varianza" disabled>Varianza (Pendiente)</button>
+        <button type="button" class="menu-item pending" data-module="desviacionEstandar" disabled>Desviación estándar (Pendiente)</button>
+        <button type="button" class="menu-item pending" data-module="percentiles" disabled>Percentiles, Cuartiles y Deciles (Pendiente)</button>
+        <button type="button" class="menu-item pending" data-module="histograma" disabled>Histograma (Pendiente)</button>
+        <button type="button" class="menu-item pending" data-module="cajaBigote" disabled>Gráfica de caja y bigote (Pendiente)</button>
+        <button type="button" class="menu-item pending" data-module="graficosXY" disabled>Gráficos XY (Pendiente)</button>
+        <button type="button" class="menu-item pending" data-module="covarianza" disabled>Covarianza (Pendiente)</button>
+        <button type="button" class="menu-item pending" data-module="correlacion" disabled>Correlación (Pendiente)</button>
+        <button type="button" class="menu-item pending" data-module="matrizCorrelacion" disabled>Matriz de correlación (Pendiente)</button>
+        <button type="button" class="menu-item pending" data-module="ajusteCurvas" disabled>Ajuste de curvas (Pendiente)</button>
+        <button type="button" class="menu-item pending" data-module="clusters" disabled>Análisis de clústers (Pendiente)</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="btn-pdf" type="button" class="btn-pdf" disabled title="Disponible al completar los módulos">
+          Descargar Reporte (PDF)
+        </button>
+      </div>
+    </aside>
   </div>
 
-  <script src="app.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/highlight.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js" defer></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 
 </html>
