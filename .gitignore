@@ -1,0 +1,7 @@
+# Documento local de especificaciones (excluido del control de versiones)
+Especificaciones de Proyecto.md
+
+# Archivos temporales del sistema y editores
+.DS_Store
+Thumbs.db
+.vscode/
