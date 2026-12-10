@@ -3,7 +3,12 @@
 
 import { obtenerUrlGithubDev } from "./config.js";
 import { guardarResultado, limpiarResultado } from "./state.js";
-import { formatearNumero, parsearEnteroEnRango, parsearListaNumerica } from "./utils/parser.js";
+import {
+  formatearNumero,
+  parsearEnteroEnRango,
+  parsearListaNumerica,
+  parsearParesXY,
+} from "./utils/parser.js";
 import * as mediaModulo from "./modulos/media.js";
 import * as medianaModulo from "./modulos/mediana.js";
 import * as modaModulo from "./modulos/moda.js";
@@ -12,6 +17,9 @@ import * as desviacionModulo from "./modulos/desviacionEstandar.js";
 import * as percentilesModulo from "./modulos/percentiles.js";
 import * as histogramaModulo from "./modulos/histograma.js";
 import * as cajaBigoteModulo from "./modulos/cajaBigote.js";
+import * as graficosXYModulo from "./modulos/graficosXY.js";
+import * as covarianzaModulo from "./modulos/covarianza.js";
+import * as correlacionModulo from "./modulos/correlacion.js";
 
 // Registro de módulos disponibles en la aplicación
 const REGISTRO_MODULOS = {
@@ -287,6 +295,104 @@ const REGISTRO_MODULOS = {
       };
     },
   },
+  graficosXY: {
+    definicion: graficosXYModulo.definicion,
+    tipoEntrada: "paresXY",
+    placeholderX: "Ej. 1, 2, 3, 4, 5, 6",
+    placeholderY: "Ej. 2.1, 3.9, 6.2, 7.8, 10.1, 11.9",
+    tarjetasIniciales: [
+      { etiqueta: "Pares (<i>n</i>)", valor: "—" },
+      { etiqueta: "Rango de <i>X</i>", valor: "—" },
+      { etiqueta: "Rango de <i>Y</i>", valor: "—" },
+    ],
+    ejecutar(campos) {
+      const { x, y } = parsearParesXY(campos.datosX, campos.datosY, 1);
+      const res = graficosXYModulo.calcularGraficoXY(x, y);
+      const rxTxt = `[${formatearNumero(res.rangoX.min)}, ${formatearNumero(res.rangoX.max)}]`;
+      const ryTxt = `[${formatearNumero(res.rangoY.min)}, ${formatearNumero(res.rangoY.max)}]`;
+
+      return {
+        entradaTexto: `X: ${campos.datosX.trim()} | Y: ${campos.datosY.trim()}`,
+        resumenPDF: `${res.n} pares; Rango X: ${rxTxt}, Rango Y: ${ryTxt}`,
+        tarjetas: [
+          { etiqueta: "Pares (<i>n</i>)", valor: String(res.n) },
+          { etiqueta: "Rango de <i>X</i>", valor: rxTxt, subvalor: `Amplitud: ${formatearNumero(res.rangoX.amplitud)}` },
+          { etiqueta: "Rango de <i>Y</i>", valor: ryTxt, subvalor: `Amplitud: ${formatearNumero(res.rangoY.amplitud)}` },
+        ],
+        grafico: {
+          trazas: [
+            {
+              type: "scatter",
+              mode: "markers",
+              x: res.x,
+              y: res.y,
+              marker: { color: "#2563eb", size: 9, line: { color: "#1d4ed8", width: 1 } },
+              name: "Observaciones (x, y)",
+            },
+          ],
+          layout: {
+            title: "Diagrama de Dispersión XY",
+            xaxis: { title: "Variable X" },
+            yaxis: { title: "Variable Y" },
+          },
+        },
+      };
+    },
+  },
+  covarianza: {
+    definicion: covarianzaModulo.definicion,
+    tipoEntrada: "paresXY",
+    placeholderX: "Ej. 2, 4, 6, 8, 10",
+    placeholderY: "Ej. 3, 7, 11, 14, 20",
+    tarjetasIniciales: [
+      { etiqueta: "Covarianza muestral (<i>s<sub>xy</sub></i>)", valor: "—" },
+      { etiqueta: "Covarianza poblacional (&sigma;<sub><i>xy</i></sub>)", valor: "—" },
+      { etiqueta: "Dirección", valor: "—" },
+    ],
+    ejecutar(campos) {
+      const { x, y } = parsearParesXY(campos.datosX, campos.datosY, 2);
+      const res = covarianzaModulo.calcularCovarianza(x, y);
+      const sxyTxt = formatearNumero(res.covarianzaMuestral);
+      const sigmaxyTxt = formatearNumero(res.covarianzaPoblacional);
+
+      return {
+        entradaTexto: `X: ${campos.datosX.trim()} | Y: ${campos.datosY.trim()}`,
+        resumenPDF: `s_xy = ${sxyTxt}, σ_xy = ${sigmaxyTxt} (${res.direccion})`,
+        tarjetas: [
+          { etiqueta: "Covarianza muestral (<i>s<sub>xy</sub></i>)", valor: sxyTxt },
+          { etiqueta: "Covarianza poblacional (&sigma;<sub><i>xy</i></sub>)", valor: sigmaxyTxt },
+          { etiqueta: "Dirección", valor: res.direccion },
+        ],
+      };
+    },
+  },
+  correlacion: {
+    definicion: correlacionModulo.definicion,
+    tipoEntrada: "paresXY",
+    placeholderX: "Ej. 2, 4, 6, 8, 10",
+    placeholderY: "Ej. 3, 7, 11, 14, 20",
+    tarjetasIniciales: [
+      { etiqueta: "Correlación de Pearson (<i>r</i>)", valor: "—" },
+      { etiqueta: "Coef. determinación (<i>r</i><sup>2</sup>)", valor: "—" },
+      { etiqueta: "Interpretación", valor: "—" },
+    ],
+    ejecutar(campos) {
+      const { x, y } = parsearParesXY(campos.datosX, campos.datosY, 2);
+      const res = correlacionModulo.calcularCorrelacion(x, y);
+      const rTxt = formatearNumero(res.r);
+      const r2Txt = formatearNumero(res.rCuadrado);
+
+      return {
+        entradaTexto: `X: ${campos.datosX.trim()} | Y: ${campos.datosY.trim()}`,
+        resumenPDF: `r = ${rTxt}, r² = ${r2Txt} (${res.interpretacion})`,
+        tarjetas: [
+          { etiqueta: "Correlación de Pearson (<i>r</i>)", valor: rTxt },
+          { etiqueta: "Coef. determinación (<i>r</i><sup>2</sup>)", valor: r2Txt },
+          { etiqueta: "Interpretación", valor: res.interpretacion },
+        ],
+      };
+    },
+  },
 };
 
 // Caché en memoria para evitar descargar el mismo archivo fuente múltiples veces
@@ -338,6 +444,19 @@ function renderizarEntradas(modulo) {
       <div class="input-group param-group">
         <label for="input-percentil">Percentil <i>p</i> (entero del 1 al 99)</label>
         <input id="input-percentil" name="percentil" type="number" min="1" max="99" step="1" value="75" inputmode="numeric" aria-describedby="error-msg" />
+      </div>
+    `;
+  } else if (modulo.tipoEntrada === "paresXY") {
+    inputsContainer.innerHTML = `
+      <div class="input-row">
+        <div class="input-group">
+          <label for="input-x">Valores de <i>X</i></label>
+          <textarea id="input-x" name="datosX" rows="3" placeholder="${escaparHTML(modulo.placeholderX)}" aria-describedby="error-msg"></textarea>
+        </div>
+        <div class="input-group">
+          <label for="input-y">Valores de <i>Y</i></label>
+          <textarea id="input-y" name="datosY" rows="3" placeholder="${escaparHTML(modulo.placeholderY)}" aria-describedby="error-msg"></textarea>
+        </div>
       </div>
     `;
   }
