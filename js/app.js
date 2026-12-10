@@ -22,6 +22,7 @@ import * as graficosXYModulo from "./modulos/graficosXY.js";
 import * as covarianzaModulo from "./modulos/covarianza.js";
 import * as correlacionModulo from "./modulos/correlacion.js";
 import * as matrizCorrelacionModulo from "./modulos/matrizCorrelacion.js";
+import * as ajusteCurvasModulo from "./modulos/ajusteCurvas.js";
 
 // Registro de módulos disponibles en la aplicación
 const REGISTRO_MODULOS = {
@@ -455,6 +456,59 @@ const REGISTRO_MODULOS = {
       };
     },
   },
+  ajusteCurvas: {
+    definicion: ajusteCurvasModulo.definicion,
+    tipoEntrada: "ajusteCurvas",
+    placeholderX: "Ej. 1, 2, 3, 4, 5",
+    placeholderY: "Ej. 2.1, 3.9, 6.2, 8.1, 9.8",
+    tarjetasIniciales: [
+      { etiqueta: "Ecuación ajustada", valor: "—" },
+      { etiqueta: "Coef. determinación (<i>R</i><sup>2</sup>)", valor: "—" },
+      { etiqueta: "Error cuadrático (RMSE)", valor: "—" },
+    ],
+    ejecutar(campos) {
+      const grado = Number(campos.grado || 1);
+      const { x, y } = parsearParesXY(campos.datosX, campos.datosY, grado + 1);
+      const res = ajusteCurvasModulo.calcularAjusteCurvas(x, y, grado);
+      const r2Txt = formatearNumero(res.rCuadrado);
+      const rmseTxt = formatearNumero(res.rmse);
+
+      return {
+        entradaTexto: `X: ${campos.datosX.trim()} | Y: ${campos.datosY.trim()} (Grado ${grado})`,
+        resumenPDF: `${res.ecuacion}, R² = ${r2Txt}, RMSE = ${rmseTxt}`,
+        tarjetas: [
+          { etiqueta: "Ecuación ajustada", valor: res.ecuacion },
+          { etiqueta: "Coef. determinación (<i>R</i><sup>2</sup>)", valor: r2Txt },
+          { etiqueta: "Error cuadrático (RMSE)", valor: rmseTxt },
+        ],
+        grafico: {
+          trazas: [
+            {
+              type: "scatter",
+              mode: "markers",
+              x,
+              y,
+              name: "Datos observados",
+              marker: { color: "#2563eb", size: 9 },
+            },
+            {
+              type: "scatter",
+              mode: "lines",
+              x: res.curvaX,
+              y: res.curvaY,
+              name: grado === 1 ? "Recta ajustada" : "Curva polinomial (grado 2)",
+              line: { color: "#dc2626", width: 2.5 },
+            },
+          ],
+          layout: {
+            title: `Ajuste por Mínimos Cuadrados (Grado ${grado})`,
+            xaxis: { title: "Variable X" },
+            yaxis: { title: "Variable Y" },
+          },
+        },
+      };
+    },
+  },
 };
 
 // Caché en memoria para evitar descargar el mismo archivo fuente múltiples veces
@@ -528,6 +582,32 @@ function renderizarEntradas(modulo) {
         <textarea id="input-matriz" name="matriz" rows="6" placeholder="${escaparHTML(modulo.placeholder)}" aria-describedby="hint-matriz error-msg"></textarea>
         <span id="hint-matriz" class="input-hint">Cada fila representa una observación y cada columna una variable numérica.</span>
       </div>
+    `;
+  } else if (modulo.tipoEntrada === "ajusteCurvas") {
+    inputsContainer.innerHTML = `
+      <div class="input-row">
+        <div class="input-group">
+          <label for="input-x">Valores de <i>X</i></label>
+          <textarea id="input-x" name="datosX" rows="3" placeholder="${escaparHTML(modulo.placeholderX)}" aria-describedby="error-msg"></textarea>
+        </div>
+        <div class="input-group">
+          <label for="input-y">Valores de <i>Y</i></label>
+          <textarea id="input-y" name="datosY" rows="3" placeholder="${escaparHTML(modulo.placeholderY)}" aria-describedby="error-msg"></textarea>
+        </div>
+      </div>
+      <fieldset class="radio-fieldset">
+        <legend>Grado del modelo polinomial</legend>
+        <div class="radio-options">
+          <label class="radio-option">
+            <input type="radio" name="grado" value="1" checked />
+            Grado 1 (Lineal: <i>y = a + bx</i>)
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="grado" value="2" />
+            Grado 2 (Cuadrático: <i>y = c<sub>0</sub> + c<sub>1</sub>x + c<sub>2</sub>x<sup>2</sup></i>)
+          </label>
+        </div>
+      </fieldset>
     `;
   }
 
