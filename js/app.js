@@ -10,6 +10,8 @@ import * as modaModulo from "./modulos/moda.js";
 import * as varianzaModulo from "./modulos/varianza.js";
 import * as desviacionModulo from "./modulos/desviacionEstandar.js";
 import * as percentilesModulo from "./modulos/percentiles.js";
+import * as histogramaModulo from "./modulos/histograma.js";
+import * as cajaBigoteModulo from "./modulos/cajaBigote.js";
 
 // Registro de módulos disponibles en la aplicación
 const REGISTRO_MODULOS = {
@@ -172,6 +174,119 @@ const REGISTRO_MODULOS = {
       };
     },
   },
+  histograma: {
+    definicion: histogramaModulo.definicion,
+    tipoEntrada: "lista1D",
+    placeholder: `Ej. ${histogramaModulo.definicion.ejemploEntrada}`,
+    tarjetasIniciales: [
+      { etiqueta: "Clases (<i>k</i> Sturges)", valor: "—" },
+      { etiqueta: "Ancho de clase (<i>h</i>)", valor: "—" },
+      { etiqueta: "Rango [mín, máx]", valor: "—" },
+    ],
+    ejecutar(campos) {
+      const datos = parsearListaNumerica(campos.datos, 2);
+      const res = histogramaModulo.calcularHistograma(datos);
+      const anchoTxt = formatearNumero(res.anchoClase);
+      const rangoTxt = `[${formatearNumero(res.min)}, ${formatearNumero(res.max)}]`;
+
+      return {
+        entradaTexto: campos.datos.trim(),
+        resumenPDF: `k = ${res.k} clases, h = ${anchoTxt}, rango ${rangoTxt} (n = ${res.n})`,
+        tarjetas: [
+          { etiqueta: "Clases (<i>k</i> Sturges)", valor: String(res.k) },
+          { etiqueta: "Ancho de clase (<i>h</i>)", valor: anchoTxt },
+          { etiqueta: "Rango [mín, máx]", valor: rangoTxt },
+        ],
+        tabla: {
+          titulo: "Tabla de Distribución de Frecuencias",
+          encabezados: ["Intervalo", "Marca de clase", "Frec. absoluta", "Frec. relativa (%)"],
+          filas: res.clases.map((c) => [
+            c.etiqueta,
+            formatearNumero(c.marcaClase),
+            String(c.frecuencia),
+            `${formatearNumero(c.frecuenciaRelativa, 2)}%`,
+          ]),
+        },
+        grafico: {
+          trazas: [
+            {
+              type: "bar",
+              x: res.clases.map((c) => c.etiqueta),
+              y: res.clases.map((c) => c.frecuencia),
+              marker: {
+                color: "#2563eb",
+                line: { color: "#1d4ed8", width: 1 },
+              },
+              name: "Frecuencia absoluta",
+            },
+          ],
+          layout: {
+            title: "Histograma de Frecuencias (Regla de Sturges)",
+            xaxis: { title: "Intervalos de clase" },
+            yaxis: { title: "Frecuencia absoluta", dtick: 1 },
+            bargap: 0.05,
+          },
+        },
+      };
+    },
+  },
+  cajaBigote: {
+    definicion: cajaBigoteModulo.definicion,
+    tipoEntrada: "lista1D",
+    placeholder: `Ej. ${cajaBigoteModulo.definicion.ejemploEntrada}`,
+    tarjetasIniciales: [
+      { etiqueta: "Cuartiles (<i>Q</i><sub>1</sub> / <i>Q</i><sub>2</sub> / <i>Q</i><sub>3</sub>)", valor: "—" },
+      { etiqueta: "IQR (<i>Q</i><sub>3</sub> &minus; <i>Q</i><sub>1</sub>)", valor: "—" },
+      { etiqueta: "Bigotes [inf, sup]", valor: "—" },
+      { etiqueta: "Valores atípicos", valor: "—" },
+    ],
+    ejecutar(campos) {
+      const datos = parsearListaNumerica(campos.datos, 4);
+      const res = cajaBigoteModulo.calcularCajaBigote(datos);
+      const q1Txt = formatearNumero(res.q1);
+      const q2Txt = formatearNumero(res.q2);
+      const q3Txt = formatearNumero(res.q3);
+      const iqrTxt = formatearNumero(res.iqr);
+      const atipicosTxt =
+        res.outliers.length > 0
+          ? res.outliers.map((o) => formatearNumero(o)).join(", ")
+          : "Ninguno";
+
+      return {
+        entradaTexto: campos.datos.trim(),
+        resumenPDF: `Q1 = ${q1Txt}, Q2 = ${q2Txt}, Q3 = ${q3Txt}, IQR = ${iqrTxt}, Atípicos: ${atipicosTxt}`,
+        tarjetas: [
+          {
+            etiqueta: "Cuartiles (<i>Q</i><sub>1</sub> / <i>Q</i><sub>2</sub> / <i>Q</i><sub>3</sub>)",
+            valor: `${q1Txt} / ${q2Txt} / ${q3Txt}`,
+          },
+          { etiqueta: "IQR (<i>Q</i><sub>3</sub> &minus; <i>Q</i><sub>1</sub>)", valor: iqrTxt },
+          {
+            etiqueta: "Bigotes [inf, sup]",
+            valor: `[${formatearNumero(res.bigoteInferior)}, ${formatearNumero(res.bigoteSuperior)}]`,
+          },
+          { etiqueta: "Valores atípicos", valor: atipicosTxt },
+        ],
+        grafico: {
+          trazas: [
+            {
+              type: "box",
+              y: res.ordenados,
+              name: "Distribución",
+              boxpoints: "outliers",
+              marker: { color: "#dc2626", size: 8 },
+              line: { color: "#2563eb" },
+              fillcolor: "#dbeafe",
+            },
+          ],
+          layout: {
+            title: "Gráfica de Caja y Bigote",
+            yaxis: { title: "Valores observados" },
+          },
+        },
+      };
+    },
+  },
 };
 
 // Caché en memoria para evitar descargar el mismo archivo fuente múltiples veces
@@ -329,6 +444,34 @@ function limpiarTabla() {
   tableContainer.classList.add("hidden");
 }
 
+// Renderiza un gráfico interactivo usando Plotly.js con paleta coherente con la interfaz
+function renderizarGrafico(grafico) {
+  if (!grafico) {
+    limpiarGrafico();
+    return;
+  }
+
+  plotContainer.classList.remove("hidden");
+  if (!window.Plotly) {
+    plotContainer.innerHTML =
+      '<p class="error" style="padding:1rem;">Plotly.js no está disponible en este momento.</p>';
+    return;
+  }
+
+  const layoutBase = {
+    paper_bgcolor: "#ffffff",
+    plot_bgcolor: "#f8fafc",
+    font: { family: "system-ui, -apple-system, sans-serif", color: "#0f172a" },
+    margin: { t: 50, r: 24, b: 54, l: 58 },
+    ...grafico.layout,
+  };
+
+  window.Plotly.newPlot(plotContainer, grafico.trazas, layoutBase, {
+    responsive: true,
+    displaylogo: false,
+  });
+}
+
 // Limpia el contenedor del gráfico de Plotly
 function limpiarGrafico() {
   if (window.Plotly && plotContainer.childElementCount > 0) {
@@ -462,7 +605,7 @@ calcForm.addEventListener("submit", (event) => {
 
     renderizarTarjetas(salida.tarjetas);
     renderizarTabla(salida.tabla);
-    limpiarGrafico();
+    renderizarGrafico(salida.grafico);
 
     guardarResultado(moduloActivoId, salida.entradaTexto, salida.resumenPDF);
   } catch (err) {
